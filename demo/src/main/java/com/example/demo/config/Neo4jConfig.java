@@ -1,4 +1,4 @@
-package com.example.demo;
+package com.example.demo.config;
 
 import org.neo4j.driver.Driver;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +12,7 @@ public class Neo4jConfig {
     @Bean
     public ReactiveNeo4jTransactionManager reactiveTransactionManager(Driver driver,
             ReactiveDatabaseSelectionProvider databaseSelectionProvider) {
-        
+
         return new ReactiveNeo4jTransactionManager(driver, databaseSelectionProvider);
     }
 }

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Logística Última Milla - TP Progra 3</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            height: 100vh;
+        }
+
+        #sidebar {
+            width: 300px;
+            background: #f8f9fa;
+            padding: 20px;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+        }
+
+        #map {
+            flex-grow: 1;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #218838;
+        }
+
+        .result-box {
+            margin-top: 20px;
+            padding: 10px;
+            background: #e9ecef;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #333;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="sidebar">
+        <h2>🚚 Ruta Óptima</h2>
+        <p>Introduce los IDs de las intersecciones:</p>
+
+        <label>Inicio (ID):</label>
+        <input type="text" id="startId" placeholder="Ej: 32382091" value="32382091">
+
+        <label>Destino (ID):</label>
+        <input type="text" id="endId" placeholder="Ej: 81548190" value="81548190">
+
+        <button onclick="calcularRuta()">📍 Calcular Ruta</button>
+
+        <div id="stats" class="result-box" style="display:none;">
+            <strong>Distancia Total:</strong> <span id="distancia"></span> km<br>
+            <strong>Nodos visitados:</strong> <span id="nodos"></span>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // 1. Inicializar mapa
+        var map = L.map('map').setView([-34.6037, -58.3816], 14); // Obelisco
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        var routeLayer = null;
+        var startMarker = null;
+        var endMarker = null;
+
+        // Estado para saber si estamos eligiendo Inicio o Fin
+        var selectingStart = true;
+
+        // 2. EVENTO DE CLIC EN EL MAPA
+        map.on('click', async function (e) {
+            const lat = e.latlng.lat;
+            const lng = e.latlng.lng;
+
+            // Mostrar indicador de carga visual (opcional, o cursor wait)
+            document.body.style.cursor = 'wait';
+
+            try {
+                // Buscar la esquina más cercana en TU Backend
+                const response = await fetch(`http://localhost:8080/map/nearest?lat=${lat}&lon=${lng}`);
+                if (!response.ok) throw new Error("No se encontró calle cercana");
+                const node = await response.json();
+
+                if (selectingStart) {
+                    // Configurar INICIO
+                    document.getElementById('startId').value = node.id;
+
+                    if (startMarker) map.removeLayer(startMarker);
+                    startMarker = L.marker([node.lat, node.lon], { color: 'green' }).addTo(map)
+                        .bindPopup("Inicio: " + node.id).openPopup();
+
+                    selectingStart = false; // El próximo clic será el destino
+                } else {
+                    // Configurar DESTINO y Calcular
+                    document.getElementById('endId').value = node.id;
+
+                    if (endMarker) map.removeLayer(endMarker);
+                    endMarker = L.marker([node.lat, node.lon], { color: 'red' }).addTo(map)
+                        .bindPopup("Destino: " + node.id).openPopup();
+
+                    selectingStart = true; // Volver a empezar para la próxima
+                    calcularRuta(); // ¡Calcular automáticamente!
+                }
+
+            } catch (error) {
+                console.error(error);
+                alert("Error: Haz clic más cerca de una calle.");
+            } finally {
+                document.body.style.cursor = 'default';
+            }
+        });
+
+        async function calcularRuta() {
+            const startId = document.getElementById('startId').value;
+            const endId = document.getElementById('endId').value;
+            const statsDiv = document.getElementById('stats');
+
+            if (!startId || !endId) return;
+
+            // Limpiar ruta anterior
+            if (routeLayer) map.removeLayer(routeLayer);
+            statsDiv.style.display = 'none';
+
+            try {
+                const response = await fetch(`http://localhost:8080/map/route?startId=${startId}&endId=${endId}`);
+                if (!response.ok) throw new Error("Error calculando ruta");
+
+                const data = await response.json();
+
+                if (!data.path || data.path.length === 0) {
+                    alert("No se encontró camino.");
+                    return;
+                }
+
+                const latlngs = data.coords.map(c => [c.lat, c.lon]);
+
+                // Dibujar ruta
+                routeLayer = L.polyline(latlngs, { color: 'blue', weight: 6, opacity: 0.7 }).addTo(map);
+                map.fitBounds(routeLayer.getBounds());
+
+                // Mostrar stats
+                document.getElementById('distancia').innerText = (data.distance / 1000).toFixed(2);
+                document.getElementById('nodos').innerText = data.path.length; // Ahora data.path es la lista de IDs
+                statsDiv.style.display = 'block';
+
+            } catch (error) {
+                console.error(error);
+                alert("No se pudo calcular la ruta.");
+            }
+        }
+    </script>
+</body>
+
+</html>

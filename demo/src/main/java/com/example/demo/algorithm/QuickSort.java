@@ -1,16 +1,17 @@
 package com.example.demo.algorithm;
 
-import com.example.demo.domain.PersonEntity;
-
+import com.example.demo.domain.IntersectionEntity;
 import java.util.List;
 
 public class QuickSort {
 
-    public static void sort(List<PersonEntity> people) {
-        quicksort(people, 0, people.size() - 1);
+    public static void sort(List<IntersectionEntity> nodes) {
+        if (nodes != null && !nodes.isEmpty()) {
+            quicksort(nodes, 0, nodes.size() - 1);
+        }
     }
 
-    private static void quicksort(List<PersonEntity> list, int low, int high) {
+    private static void quicksort(List<IntersectionEntity> list, int low, int high) {
         if (low < high) {
             int pi = partition(list, low, high);
             quicksort(list, low, pi - 1);
@@ -18,12 +19,14 @@ public class QuickSort {
         }
     }
 
-    private static int partition(List<PersonEntity> list, int low, int high) {
-        String pivot = list.get(high).getName();
+    private static int partition(List<IntersectionEntity> list, int low, int high) {
+        // Usamos el ID de la intersección como criterio de ordenamiento
+        String pivot = list.get(high).getId();
         int i = low - 1;
 
         for (int j = low; j < high; j++) {
-            if (list.get(j).getName().compareToIgnoreCase(pivot) <= 0) {
+            // Comparamos IDs alfabéticamente
+            if (list.get(j).getId().compareToIgnoreCase(pivot) <= 0) {
                 i++;
                 swap(list, i, j);
             }
@@ -33,11 +36,9 @@ public class QuickSort {
         return i + 1;
     }
 
-    private static void swap(List<PersonEntity> list, int i, int j) {
-        PersonEntity temp = list.get(i);
+    private static void swap(List<IntersectionEntity> list, int i, int j) {
+        IntersectionEntity temp = list.get(i);
         list.set(i, list.get(j));
         list.set(j, temp);
     }
 }
-
-

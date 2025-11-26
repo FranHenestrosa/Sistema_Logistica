@@ -1,11 +1,12 @@
 package com.example.demo.algorithm;
 
-import com.example.demo.graph.Graph;
+import com.example.demo.Graph.Graph;
 import java.util.*;
 
 public class BFS {
 
-    //Encuentra todos los nodos alcanzables desde un nodo de inicio dentro de un número específico de saltos
+    // Encuentra todos los nodos alcanzables desde un nodo de inicio dentro de un
+    // número específico de saltos
 
     public static Set<String> findNeighborsWithinDegrees(Graph graph, String startNode, int degrees) {
         Set<String> neighborsFound = new HashSet<>();
